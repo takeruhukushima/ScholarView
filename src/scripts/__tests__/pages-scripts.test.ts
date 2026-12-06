@@ -95,4 +95,25 @@ describe("GitHub Pages 404.html", () => {
   it("links back to the app root", () => {
     expect(buildPages404Html("/ScholarView")).toContain('href="/ScholarView/"');
   });
+
+  it("points the link at the docs root for missing docs pages", () => {
+    const html: string = buildPages404Html("/Wadachi");
+    const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
+    const docsScript = scripts[1];
+    const run = (pathname: string) => {
+      const link = { href: "/Wadachi/", text: "Back to ScholarView" };
+      const doc = {
+        getElementById: () => ({
+          setAttribute: (_: string, v: string) => (link.href = v),
+          set textContent(v: string) {
+            link.text = v;
+          },
+        }),
+      };
+      new Function("location", "document", docsScript)({ pathname }, doc);
+      return link;
+    };
+    expect(run("/Wadachi/docs/nope/").href).toBe("/Wadachi/docs/");
+    expect(run("/Wadachi/nope").href).toBe("/Wadachi/");
+  });
 });

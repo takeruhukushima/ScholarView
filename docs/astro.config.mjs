@@ -5,13 +5,22 @@ import svelte from '@astrojs/svelte';
 import tailwind from '@astrojs/tailwind';
 import { autoLangScript } from './src/i18n/auto-lang.mjs';
 
+// GitHub Pages: the docs are served under the app's project site
+// (https://takeruhukushima.github.io/Wadachi/docs/). The Pages workflow sets
+// DOCS_SITE / DOCS_BASE_PATH; every other build (Vercel, local) stays at the
+// domain root.
+const site = process.env.DOCS_SITE || undefined;
+const base = (process.env.DOCS_BASE_PATH || '').replace(/\/+$/, '') || undefined;
+
 // https://astro.build/config
 export default defineConfig({
+	site,
+	base,
 	integrations: [
 		starlight({
 			title: 'ScholarView',
 			customCss: ['./src/styles/starlight-custom.css'],
-			head: [{ tag: 'script', content: autoLangScript }],
+			head: [{ tag: 'script', content: autoLangScript(base ?? '') }],
 			// Japanese stays at the root (existing URLs unchanged); English lives under /en/.
 			defaultLocale: 'root',
 			locales: {

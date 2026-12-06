@@ -8,11 +8,17 @@
 //   placed before this script.
 // - Crawlers are never redirected, and if localStorage is unavailable we do
 //   nothing (otherwise every page load would re-redirect and trap the reader).
-export const autoLangScript = `(function () {
+// - `basePath` is the site base without a trailing slash ("" at the domain
+//   root, "/Wadachi/docs" on GitHub Pages); paths outside it are left alone.
+export function autoLangScript(basePath = '') {
+	return `(function () {
 	try {
 		if (/bot|crawl|spider|slurp|lighthouse/i.test(navigator.userAgent)) return;
 		var KEY = 'scholarview-lang';
-		var path = location.pathname;
+		var BASE = ${JSON.stringify(basePath).replace(/</g, '\\u003c')};
+		var full = location.pathname;
+		if (BASE && full !== BASE && full.indexOf(BASE + '/') !== 0) return;
+		var path = full.slice(BASE.length) || '/';
 		var current = /^\\/en(\\/|$)/.test(path) ? 'en' : 'ja';
 		var optOut = !!document.querySelector('meta[name="sv-lang-redirect"][content="off"]');
 		var stored = localStorage.getItem(KEY);
@@ -30,6 +36,7 @@ export const autoLangScript = `(function () {
 		localStorage.setItem(KEY, pref);
 		if (pref === current || optOut) return;
 		var base = path.replace(/^\\/en(?=\\/|$)/, '') || '/';
-		location.replace((pref === 'ja' ? base : '/en' + base) + location.search + location.hash);
+		location.replace(BASE + (pref === 'ja' ? base : '/en' + base) + location.search + location.hash);
 	} catch (e) {}
 })();`;
+}

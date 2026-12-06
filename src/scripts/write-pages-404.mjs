@@ -7,7 +7,9 @@
 // are forwarded (location.replace, query + hash kept) to the static pages
 //   <base>/article/?did=<did>&rkey=<rkey>
 //   <base>/article/edit/?did=<did>&rkey=<rkey>
-// Every other missing path renders a plain 404 with a link to the app root.
+// Every other missing path renders a plain 404 with a link to the app root, or
+// to the docs root for paths under <base>/docs/ (the Astro docs site is
+// deployed into the same Pages artifact).
 // The forward targets are real files, so this can never redirect in a loop,
 // and the OAuth callback (<base>/) is an existing page that never reaches here.
 
@@ -52,6 +54,15 @@ export function buildPages404Html(basePath) {
   location.replace(target + "?" + query.toString() + location.hash);
 })();`;
 
+  const docsLinkScript = `(function () {
+  var base = ${JSON.stringify(basePath).replace(/</g, "\\u003c")};
+  var docs = base + "/docs/";
+  if (location.pathname.indexOf(docs) !== 0) return;
+  var link = document.getElementById("home");
+  link.setAttribute("href", docs);
+  link.textContent = "Back to the docs";
+})();`;
+
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -71,8 +82,9 @@ export function buildPages404Html(basePath) {
 <body>
 <main>
   <h1>Page not found</h1>
-  <p><a href="${homeHref}">Back to ScholarView</a></p>
+  <p><a id="home" href="${homeHref}">Back to ScholarView</a></p>
 </main>
+<script>${docsLinkScript}</script>
 </body>
 </html>
 `;

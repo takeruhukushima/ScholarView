@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { languages, localizePath, useTranslations, type Lang } from '../i18n/ui';
 
-	let { lang = 'ja', altHref = '/en/' }: { lang?: Lang; altHref?: string } = $props();
+	let { lang = 'ja', altHref = localizePath('/', 'en') }: { lang?: Lang; altHref?: string } = $props();
 	const t = $derived(useTranslations(lang));
 	const otherLang: Lang = $derived(lang === 'ja' ? 'en' : 'ja');
 
