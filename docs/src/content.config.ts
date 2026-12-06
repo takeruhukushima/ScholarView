@@ -11,7 +11,7 @@ export const collections = {
 			title: z.string(),
 			description: z.string(),
 			date: z.coerce.date().optional(),
-			author: z.string().default('ScholarView Team'),
+			author: z.string().default('Wadachi Team'),
 		}),
 	}),
 };

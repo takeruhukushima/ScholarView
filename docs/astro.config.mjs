@@ -18,7 +18,7 @@ export default defineConfig({
 	base,
 	integrations: [
 		starlight({
-			title: 'ScholarView',
+			title: 'Wadachi',
 			customCss: ['./src/styles/starlight-custom.css'],
 			head: [{ tag: 'script', content: autoLangScript(base ?? '') }],
 			// Japanese stays at the root (existing URLs unchanged); English lives under /en/.
@@ -27,7 +27,7 @@ export default defineConfig({
 				root: { label: '日本語', lang: 'ja' },
 				en: { label: 'English', lang: 'en' },
 			},
-			social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/takeruhukushima/ScholarView' }],
+			social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/takeruhukushima/Wadachi' }],
 			sidebar: [
 				{ label: 'はじめに', translations: { en: 'Introduction' }, slug: 'introduction' },
 				{ label: 'アーキテクチャ', translations: { en: 'Architecture' }, slug: 'architecture' },

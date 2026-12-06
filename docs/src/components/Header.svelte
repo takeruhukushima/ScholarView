@@ -36,7 +36,7 @@
 					<circle cx="10" cy="22" r="2" fill="white" />
 				</svg>
 			</div>
-			<span class="text-xl font-extrabold tracking-tight text-slate-900 group-hover:text-indigo-600 transition-colors">ScholarView</span>
+			<span class="text-xl font-extrabold tracking-tight text-slate-900 group-hover:text-indigo-600 transition-colors">Wadachi</span>
 		</a>
 
 		<!-- Desktop Nav -->
@@ -44,7 +44,7 @@
 			<a href={localizePath('/introduction/', lang)} class="text-sm font-medium text-slate-600 hover:text-indigo-600 transition-colors">{t('nav.manual')}</a>
 			<a href={localizePath('/blog/', lang)} class="text-sm font-medium text-slate-600 hover:text-indigo-600 transition-colors">{t('nav.blog')}</a>
 			<a
-				href="https://github.com/takeruhukushima/ScholarView"
+				href="https://github.com/takeruhukushima/Wadachi"
 				target="_blank"
 				rel="noopener noreferrer"
 				class="text-sm font-medium text-slate-600 hover:text-indigo-600 transition-colors"
@@ -68,7 +68,7 @@
 				{languages[otherLang]}
 			</a>
 			<a
-				href="https://github.com/takeruhukushima/ScholarView/discussions"
+				href="https://github.com/takeruhukushima/Wadachi/discussions"
 				target="_blank"
 				rel="noopener noreferrer"
 				class="rounded-full bg-slate-900 px-4 py-2 text-xs font-bold text-white transition-all hover:bg-slate-800 hover:shadow-lg active:scale-95"
@@ -102,7 +102,7 @@
 			<div class="flex flex-col gap-2">
 				<a href={localizePath('/introduction/', lang)} class="rounded-xl px-4 py-3 text-sm font-semibold text-slate-700 hover:bg-indigo-50 hover:text-indigo-600 transition-all" onclick={() => (menuOpen = false)}>{t('nav.manual')}</a>
 				<a href={localizePath('/blog/', lang)} class="rounded-xl px-4 py-3 text-sm font-semibold text-slate-700 hover:bg-indigo-50 hover:text-indigo-600 transition-all" onclick={() => (menuOpen = false)}>{t('nav.blog')}</a>
-				<a href="https://github.com/takeruhukushima/ScholarView" target="_blank" class="rounded-xl px-4 py-3 text-sm font-semibold text-slate-700 hover:bg-indigo-50 hover:text-indigo-600 transition-all" onclick={() => (menuOpen = false)}>GitHub</a>
+				<a href="https://github.com/takeruhukushima/Wadachi" target="_blank" class="rounded-xl px-4 py-3 text-sm font-semibold text-slate-700 hover:bg-indigo-50 hover:text-indigo-600 transition-all" onclick={() => (menuOpen = false)}>GitHub</a>
 				<a href={altHref} hreflang={otherLang} lang={otherLang} class="rounded-xl px-4 py-3 text-sm font-semibold text-slate-700 hover:bg-indigo-50 hover:text-indigo-600 transition-all">🌐 {languages[otherLang]}</a>
 			</div>
 		</nav>

@@ -41,6 +41,9 @@ const altHref = switchLangPath(Astro.url.pathname, otherLang);
 				<div class="inline-flex items-center gap-2 rounded-full border border-indigo-100 bg-indigo-50/50 px-4 py-1 text-sm font-semibold text-indigo-600 mb-8">
 					{t('hero.badge')}
 				</div>
+				<p class="mb-6 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
+					Wadachi{t('hero.tagline') && <span class="mt-2 block text-lg font-bold text-indigo-600 sm:text-xl">{t('hero.tagline')}</span>}
+				</p>
 				<h1 class="text-5xl font-black tracking-tight text-slate-900 sm:text-7xl lg:leading-[1.1]">
 					{t('hero.titleBefore')}<br /><span class="bg-gradient-to-r from-indigo-600 to-indigo-400 bg-clip-text text-transparent">DeSci</span> {t('hero.titleAfter')}
 				</h1>
@@ -48,12 +51,13 @@ const altHref = switchLangPath(Astro.url.pathname, otherLang);
 					{t('hero.lead1')}<br class="hidden sm:block" />
 					{t('hero.lead2')}
 				</p>
+				<p class="mx-auto mt-4 max-w-2xl text-sm text-slate-500">{t('hero.renamed')}</p>
 				<div class="mt-12 flex flex-col sm:flex-row items-center justify-center gap-4">
 					<a href={localizePath('/introduction/', lang)} class="btn-primary w-full sm:w-auto">
 						{t('hero.readDocs')} &rarr;
 					</a>
 					<a
-						href="https://github.com/takeruhukushima/ScholarView"
+						href="https://github.com/takeruhukushima/Wadachi"
 						target="_blank"
 						rel="noopener noreferrer"
 						class="inline-flex items-center justify-center px-8 py-3 text-sm font-bold text-slate-700 hover:text-indigo-600 transition-colors w-full sm:w-auto"
