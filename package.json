@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "pnpm generate-client-metadata && next dev",
-    "build": "pnpm generate-client-metadata && next build",
+    "build": "pnpm generate-client-metadata && next build && node src/scripts/write-pages-404.mjs",
     "start": "next start",
     "lint": "eslint",
     "generate-client-metadata": "node src/scripts/generate-client-metadata.mjs",

@@ -1,0 +1,82 @@
+# Static export of the app to the GitHub Pages project site, in addition to
+# the Vercel deployment. The project-site path follows the repository name:
+#   https://takeruhukushima.github.io/<repo>/  (currently /Wadachi/)
+# The base path / public URL come from actions/configure-pages outputs, so the
+# build always matches where Pages actually serves the site.
+#
+# One-time repository setting (not configurable from code):
+#   Settings → Pages → Build and deployment → Source: "GitHub Actions"
+#
+# The docs/ subproject is not built or deployed by this workflow.
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Queue Pages deployments; never cancel one that is already running.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 12
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Test
+        run: pnpm test:run
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Configure Pages
+        id: pages
+        uses: actions/configure-pages@v6
+
+      # Generates the subpath OAuth client metadata, runs the static export
+      # (output: "export", basePath = /<repo>) and writes out/404.html.
+      # e.g. base_path=/Wadachi, base_url=https://takeruhukushima.github.io/Wadachi
+      - name: Build static export
+        env:
+          DEPLOY_TARGET: github-pages
+          NEXT_PUBLIC_BASE_PATH: ${{ steps.pages.outputs.base_path }}
+          NEXT_PUBLIC_SITE_URL: ${{ steps.pages.outputs.base_url }}
+          NEXT_PUBLIC_PUBLIC_URL: ${{ steps.pages.outputs.base_url }}
+        run: pnpm build
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: out
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5

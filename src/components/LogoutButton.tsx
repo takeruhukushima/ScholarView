@@ -1,11 +1,12 @@
 "use client";
 
 import { signOut } from "@/lib/auth/browser";
+import { withBasePath } from "@/lib/base-path";
 
 export function LogoutButton() {
   async function handleLogout() {
     await signOut();
-    window.location.href = "/";
+    window.location.href = withBasePath("/");
   }
 
   return (

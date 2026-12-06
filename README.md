@@ -81,9 +81,44 @@ pnpm dev
 lex build --importExt="" --indexFile --clear
 ```
 
+## デプロイ
+
+同じコードを Vercel と GitHub Pages の両方に公開します。どちらで動かすかは `next.config.ts` が環境変数で切り替えます。
+
+### Vercel（既定）
+
+- 通常の Next.js ビルド（`pnpm build`）です。ドメインのルート直下で配信し、記事 URL は `/article/<did>/<rkey>` の動的ルートで動きます。
+- OAuth client metadata は Vercel の URL から自動生成されます（Preview デプロイではブランチの URL を使います）。
+
+### GitHub Pages（静的エクスポート）
+
+- 公開 URL: `https://takeruhukushima.github.io/<リポジトリ名>/`。プロジェクトサイトなので、リポジトリ名のパスの下で配信します。リポジトリ名は `Wadachi` なので、公開 URL は https://takeruhukushima.github.io/Wadachi/ です。
+- workflow は `actions/configure-pages` が返す `base_path` と `base_url` をビルドに渡すので、リポジトリ名を変えても workflow を直す必要はありません。
+- `DEPLOY_TARGET=github-pages` のときだけ、`output: "export"`、`basePath`（`NEXT_PUBLIC_BASE_PATH` の値）、`trailingSlash: true` が有効になります。
+- ワークフロー: `.github/workflows/deploy-pages.yml`
+  - `main` への push と、手動実行（`workflow_dispatch`）で動きます。
+  - テスト → lint → 静的ビルド → Pages へのデプロイ、の順に実行します（`docs/` は対象外）。
+- 動的ルートの代わりに静的ページ `/article/?did=&rkey=` と `/article/edit/?did=&rkey=` を使います。共有済みの `/article/<did>/<rkey>` 形式の URL は、ビルド時に生成する `404.html` が静的ページへ転送します（`quote` などのクエリと `#` 以降はそのまま引き継ぎます）。
+- OAuth の `client_id` は `<公開URL>/client-metadata.json`、`redirect_uri` は `<公開URL>/` です（例: `https://takeruhukushima.github.io/Wadachi/`）。
+- Vercel と GitHub Pages はオリジンが違うので、ブラウザ内の下書き（IndexedDB）とログイン状態は共有されません。PDS に公開した記事はどちらからでも見られます。
+
+ローカルで Pages 用の出力（`out/`）を作る場合:
+
+```bash
+DEPLOY_TARGET=github-pages \
+NEXT_PUBLIC_BASE_PATH=/Wadachi \
+NEXT_PUBLIC_SITE_URL=https://takeruhukushima.github.io/Wadachi \
+NEXT_PUBLIC_PUBLIC_URL=https://takeruhukushima.github.io/Wadachi \
+pnpm build
+```
+
+このビルドは、git 管理下の `public/client-metadata.json` を Pages 用の内容で上書きします。終わったら `git checkout public/client-metadata.json` で元に戻してください。
+
+初回だけ GitHub で設定が必要です: **Settings → Pages → Build and deployment → Source** を「GitHub Actions」にしてください。
+
 ## アーキテクチャ（SPA）
 
-- Vercel静的配信前提（`next.config.ts` は `output: "export"`）
+- ブラウザだけで動く SPA です（Vercel ではサーバービルド、GitHub Pages では静的エクスポート。上の「デプロイ」を参照）
 - 認証: `@atproto/oauth-client-browser`
 - ローカル永続化: IndexedDB
 - `/api/*` はブラウザ内のfetchブリッジで処理（サーバーRoute Handlerなし）

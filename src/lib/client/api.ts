@@ -3,6 +3,8 @@
 import { Client } from "@atproto/lex";
 import { AtUri } from "@atproto/syntax";
 
+import { stripBasePath } from "@/lib/base-path";
+
 import * as sci from "@/lexicons/sci";
 import * as pub from "@/lexicons/pub";
 import {
@@ -27,6 +29,7 @@ import {
   buildArticleUri,
   buildScholarViewArticleUrl,
   extractQuoteFromExternalUri,
+  matchArticlePathSegments,
 } from "@/lib/articles/uri";
 import {
   cslFromScholarBibtex,
@@ -1800,10 +1803,10 @@ async function discoverAnnouncement(
         } else {
           try {
             const candidateUrl = new URL(externalUri);
-            const pathParts = candidateUrl.pathname.split("/").filter(Boolean);
-            if (pathParts.length >= 3 && pathParts[0] === "article") {
-              const candidateId = decodeURIComponent(pathParts[1]);
-              const candidateRkey = decodeURIComponent(pathParts[2]);
+            const segments = matchArticlePathSegments(candidateUrl.pathname);
+            if (segments) {
+              const candidateId = decodeURIComponent(segments.did);
+              const candidateRkey = decodeURIComponent(segments.rkey);
               if (candidateRkey === rkey) {
                 if (candidateId === did) {
                   isMatch = true;
@@ -3660,7 +3663,9 @@ async function routeApiRequest(
   url: URL,
   originalFetch: typeof fetch,
 ): Promise<Response | null> {
-  const pathParts = parsePathname(url.pathname);
+  // The fetch bridge sees base-path-prefixed URLs (/ScholarView/api/...) on
+  // GitHub Pages; strip the base path once before the api routing below.
+  const pathParts = parsePathname(stripBasePath(url.pathname));
   if (pathParts.length < 2 || pathParts[0] !== "api") return null;
 
   if (pathParts[1] === "articles") {

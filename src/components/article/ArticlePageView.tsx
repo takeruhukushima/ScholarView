@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { Suspense, useEffect, useState, useCallback } from "react";
-import { useParams, useSearchParams, useRouter } from "next/navigation";
+import { useSearchParams, useRouter } from "next/navigation";
 
 import { ArticleViewer } from "@/components/ArticleViewer";
 import {
   buildScholarViewArticleUrl,
   buildArticleEditPath,
+  buildArticlePath,
 } from "@/lib/articles/uri";
 import { initializeAuth, getActiveHandle } from "@/lib/auth/browser";
 import { installClientFetchBridge } from "@/lib/client/fetch-bridge";
@@ -33,16 +34,16 @@ interface DiscussionPayload {
   thread?: DiscussionPost[];
 }
 
-function ArticlePageClient() {
-  const params = useParams<{ did: string; rkey: string }>();
+interface ArticlePageViewProps {
+  /** Already-decoded article DID (route wrappers handle URL decoding). */
+  did: string;
+  /** Already-decoded record key. */
+  rkey: string;
+}
+
+function ArticlePageClient({ did, rkey }: ArticlePageViewProps) {
   const searchParams = useSearchParams();
   const router = useRouter();
-  
-  // Use double decode for cases where the DID might be encoded twice (common in some mobile share contexts)
-  const rawDid = params?.did ?? "";
-  const rawRkey = params?.rkey ?? "";
-  const did = rawDid ? decodeURIComponent(decodeURIComponent(rawDid)) : "";
-  const rkey = rawRkey ? decodeURIComponent(decodeURIComponent(rawRkey)) : "";
   const initialQuote = searchParams.get("quote");
 
   const [loading, setLoading] = useState(true);
@@ -297,7 +298,7 @@ function ArticlePageClient() {
   );
 
   const openArticle = async (a: ArticleSummary) => {
-    router.push(`/article/${encodeURIComponent(a.did)}/${encodeURIComponent(a.rkey)}`);
+    router.push(buildArticlePath(a.did, a.rkey));
   };
 
   const openFile = async (f: WorkspaceFile) => {
@@ -443,7 +444,11 @@ function ArticlePageClient() {
   );
 }
 
-export default function ArticlePage() {
+/**
+ * Article detail screen shared by the dynamic route (/article/<did>/<rkey>,
+ * server builds) and the static query route (/article/?did=&rkey=, GitHub Pages).
+ */
+export function ArticlePageView({ did, rkey }: ArticlePageViewProps) {
   return (
     <Suspense
       fallback={
@@ -452,7 +457,7 @@ export default function ArticlePage() {
         </div>
       }
     >
-      <ArticlePageClient />
+      <ArticlePageClient did={did} rkey={rkey} />
     </Suspense>
   );
 }

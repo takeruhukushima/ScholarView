@@ -3,6 +3,8 @@
 import { Client } from "@atproto/lex";
 import { BrowserOAuthClient, buildLoopbackClientId } from "@atproto/oauth-client-browser";
 
+import { getAppBaseUrl } from "@/lib/base-path";
+
 const ACTIVE_DID_KEY = "scholarview:auth:active-did";
 const HANDLE_KEY_PREFIX = "scholarview:auth:handle:";
 
@@ -87,7 +89,9 @@ async function clearSession(client: BrowserOAuthClientLike, did: string | null):
 }
 
 function getClientIdUrl(): string {
-  return new URL("/client-metadata.json", window.location.origin).toString();
+  // Must match client_id in public/client-metadata.json, which includes the
+  // deployment base path (e.g. https://host/ScholarView/client-metadata.json).
+  return `${getAppBaseUrl()}/client-metadata.json`;
 }
 
 function isLoopbackHost(hostname: string): boolean {
