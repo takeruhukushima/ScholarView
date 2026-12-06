@@ -4,6 +4,10 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "ScholarView",
   description: "Distributed peer review and discussion app on AT Protocol",
+  // src/app/favicon.ico is emitted automatically by Next.js as the ICO fallback.
+  icons: {
+    icon: [{ url: "/favicon.svg", type: "image/svg+xml", sizes: "any" }],
+  },
 };
 
 export default function RootLayout({
