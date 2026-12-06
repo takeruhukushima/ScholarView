@@ -357,6 +357,7 @@ export function WorkspaceApp({ initialArticles, sessionDid, accountHandle }: Wor
     resolvedBibliography,
     missingCitationKeys,
     citationNumberByKey,
+    footnoteLabels,
     renderCitationLookup,
     updateCitationMenu,
     filteredCitationEntries,
@@ -1014,6 +1015,7 @@ export function WorkspaceApp({ initialArticles, sessionDid, accountHandle }: Wor
             applyCitationSuggestion={applyCitationSuggestion}
             renderCitationLookup={renderCitationLookup}
             citationNumberByKey={citationNumberByKey}
+            footnoteLabels={footnoteLabels}
             resolvedBibliography={resolvedBibliography}
             updateCitationMenu={updateCitationMenu}
             selectedQuote={selectedQuote}

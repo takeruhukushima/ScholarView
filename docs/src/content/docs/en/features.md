@@ -18,7 +18,7 @@ A functional layout that supports an efficient research workflow.
 ScholarView's editor uses a custom block-based design that combines the expressiveness of Markdown and LaTeX.
 
 - **TeX and Markdown support**: Real-time math rendering with KaTeX.
-- **Automatic citations**: Type `\cite{}` or `[@citekey]` while writing, and candidates are suggested from the BibTeX files in your workspace, with citation numbers assigned automatically.
+- **Automatic citations**: Type `\cite{}`, `[@citekey]`, or `[^citekey]` while writing, and candidates are suggested from the BibTeX files in your workspace, with citation numbers assigned automatically. `[@a; @b]` and `[^a][^b]` are treated as the same citation, and a key gets the same number in either form. A `[^label]` that has a `[^label]: text` definition in the article is treated as a regular footnote, not a citation.
 - **Drag-and-drop asset management**: Drop an image file onto the editor and it is automatically uploaded to your PDS and embedded in the paper by CID.
 
 ## 3. Bluesky sync (Broadcast & Sync)

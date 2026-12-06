@@ -2,6 +2,9 @@ import type { ArticleBlock } from "@/lib/articles/blocks";
 import { parseMarkdownToBlocks, parseTexToBlocks } from "@/lib/articles/blocks";
 import {
   type BibliographyEntry,
+  type CitationItem,
+  collectFootnoteDefinitionLabels,
+  findCitationOccurrences,
   formatBibliographyIEEE,
 } from "@/lib/articles/citations";
 import type { SourceFormat } from "@/lib/types";
@@ -27,8 +30,49 @@ function parseFigureAttrs(attrs: string): { label?: string; width?: string } {
   return parsed;
 }
 
-export function blockContentMarkdownToTex(text: string): string {
-  const lines = text.replace(/\r\n?/g, "\n").split("\n");
+export interface MarkdownToTexOptions {
+  /**
+   * Labels with a `[^label]:` definition anywhere in the article. Those
+   * `[^label]` references are real footnotes and are not turned into \cite.
+   * Defaults to the definitions found in `text` itself.
+   */
+  footnoteLabels?: ReadonlySet<string>;
+}
+
+function citationItemsToTex(items: CitationItem[]): string {
+  if (items.every((item) => !item.locator)) {
+    return `\\cite{${items.map((item) => item.key).join(",")}}`;
+  }
+  // Keep locators: each locator applies to the keys collected up to it.
+  const parts: string[] = [];
+  let pending: string[] = [];
+  for (const item of items) {
+    pending.push(item.key);
+    if (item.locator) {
+      parts.push(`\\cite[${item.locator}]{${pending.join(",")}}`);
+      pending = [];
+    }
+  }
+  if (pending.length > 0) parts.push(`\\cite{${pending.join(",")}}`);
+  return parts.join("");
+}
+
+/** Converts `[@key]` / `[^key]` citations to `\cite{...}`, leaving code and real footnotes alone. */
+function markdownCitationsToTex(text: string, footnoteLabels?: ReadonlySet<string>): string {
+  const occurrences = findCitationOccurrences(text, { footnoteLabels, includeBracket: false });
+  let out = "";
+  let cursor = 0;
+  for (const occurrence of occurrences) {
+    if (occurrence.syntax !== "pandoc" && occurrence.syntax !== "footnote-style") continue;
+    out += text.slice(cursor, occurrence.start) + citationItemsToTex(occurrence.items);
+    cursor = occurrence.end;
+  }
+  return out + text.slice(cursor);
+}
+
+export function blockContentMarkdownToTex(text: string, options: MarkdownToTexOptions = {}): string {
+  const normalized = text.replace(/\r\n?/g, "\n");
+  const lines = markdownCitationsToTex(normalized, options.footnoteLabels).split("\n");
   const out: string[] = [];
 
   for (let i = 0; i < lines.length; i += 1) {
@@ -78,20 +122,23 @@ export function blockContentMarkdownToTex(text: string): string {
       continue;
     }
 
-    out.push(line.replace(/\[@([A-Za-z0-9:_-]+)\]/g, "\\cite{$1}"));
+    out.push(line);
   }
 
   return out.join("\n");
 }
 
 export function buildTexDocument(blocks: ArticleBlock[], bibliography: BibliographyEntry[]): ExportResult {
+  const footnoteLabels = collectFootnoteDefinitionLabels(
+    blocks.map((block) => `${block.heading}\n${block.content}`),
+  );
   const bodyParts = blocks.map((block) => {
     const level = block.level <= 1 ? 1 : block.level === 2 ? 2 : 3;
     const command = level === 1 ? "\\section" : level === 2 ? "\\subsection" : "\\subsubsection";
     const heading = `${command}{${block.heading}}`;
     const content = block.content.trim();
     if (!content) return heading;
-    return `${heading}\n\n${blockContentMarkdownToTex(content)}`;
+    return `${heading}\n\n${blockContentMarkdownToTex(content, { footnoteLabels })}`;
   });
 
   const lines: string[] = [];

@@ -105,6 +105,8 @@ interface EditorPanelProps {
   applyCitationSuggestion: (entry: BibliographyEntry) => void;
   renderCitationLookup: Map<string, BibliographyEntry>;
   citationNumberByKey: Map<string, number>;
+  /** Labels with a `[^label]:` definition; those `[^label]` refs are footnotes, not citations. */
+  footnoteLabels?: ReadonlySet<string>;
   resolvedBibliography: BibliographyEntry[];
   updateCitationMenu: (id: string, text: string, cursor: number) => void;
   selectedQuote: string;
@@ -193,6 +195,7 @@ export const EditorPanel: React.FC<EditorPanelProps> = ({
   applyCitationSuggestion,
   renderCitationLookup,
   citationNumberByKey,
+  footnoteLabels,
   resolvedBibliography,
   updateCitationMenu,
   selectedQuote,
@@ -1022,6 +1025,7 @@ export const EditorPanel: React.FC<EditorPanelProps> = ({
                                 renderRichParagraphs(block.text, `editor-block-preview-${block.id}`, {
                                   citationLookup: renderCitationLookup,
                                   citationNumberByKey,
+                                  footnoteLabels,
                                   referenceAnchorPrefix: "editor-ref",
                                   resolveImageSrc: resolveWorkspaceImageSrc,
                                 })
@@ -1030,6 +1034,7 @@ export const EditorPanel: React.FC<EditorPanelProps> = ({
                                   {renderInlineText(block.text, `editor-heading-preview-${block.id}`, {
                                     citationLookup: renderCitationLookup,
                                     citationNumberByKey,
+                                    footnoteLabels,
                                     referenceAnchorPrefix: "editor-ref",
                                   })}
                                 </p>

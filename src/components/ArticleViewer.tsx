@@ -7,6 +7,8 @@ import katex from "katex";
 
 import type { ArticleBlock } from "@/lib/articles/blocks";
 import {
+  collectFootnoteDefinitionLabels,
+  findCitationOccurrences,
   formatCitationChip,
   formatAuthorsForReference,
   type BibliographyEntry,
@@ -90,6 +92,13 @@ function CopyButton({ text }: { text: string }) {
   );
 }
 
+const EMPTY_FOOTNOTE_LABELS: ReadonlySet<string> = new Set<string>();
+
+function isAtLineStart(text: string, index: number): boolean {
+  const lineStart = text.lastIndexOf("\n", index - 1) + 1;
+  return /^ {0,3}$/.test(text.slice(lineStart, index));
+}
+
 function renderInlineMarkdown(
   text: string,
   keyPrefix: string,
@@ -97,6 +106,7 @@ function renderInlineMarkdown(
   keyToNumber: Map<string, number>,
   resolveImageUrl?: (src: string) => string | null,
   highlightQuote?: string | null,
+  footnoteLabels: ReadonlySet<string> = EMPTY_FOOTNOTE_LABELS,
 ) {
   const nodes: React.ReactNode[] = [];
   
@@ -108,22 +118,53 @@ function renderInlineMarkdown(
     const after = text.slice(pos + highlightQuote.length);
 
     if (before) {
-      nodes.push(...renderInlineMarkdown(before, `${keyPrefix}-h-before`, bibliographyByKey, keyToNumber, resolveImageUrl, null));
+      nodes.push(...renderInlineMarkdown(before, `${keyPrefix}-h-before`, bibliographyByKey, keyToNumber, resolveImageUrl, null, footnoteLabels));
     }
     nodes.push(
       <mark key={`${keyPrefix}-h-mark`} className="rounded bg-amber-200/70 px-0.5 text-inherit">
-        {renderInlineMarkdown(match, `${keyPrefix}-h-match`, bibliographyByKey, keyToNumber, resolveImageUrl, null)}
+        {renderInlineMarkdown(match, `${keyPrefix}-h-match`, bibliographyByKey, keyToNumber, resolveImageUrl, null, footnoteLabels)}
       </mark>
     );
     if (after) {
-      nodes.push(...renderInlineMarkdown(after, `${keyPrefix}-h-after`, bibliographyByKey, keyToNumber, resolveImageUrl, null));
+      nodes.push(...renderInlineMarkdown(after, `${keyPrefix}-h-after`, bibliographyByKey, keyToNumber, resolveImageUrl, null, footnoteLabels));
     }
     return nodes;
   }
 
-  const regex = /(!\[[^\]]*\]\(([^)\s]+)\)(?:\{[^}]*\})?|`[^`]+`|\\cite\{[^}]+\}|\$(?:\\.|[^$\n])+\$|\[@?([^\]]+)\]|\*\*(.+?)\*\*)/g;
+  const regex = /(!\[[^\]]*\]\(([^)\s]+)\)(?:\{[^}]*\})?|`[^`]+`|\\cite\{[^}]+\}|\$(?:\\.|[^$\n])+\$|(?:\[\^[^[\]\s]+\])+|\[([^[\]\n]+)\]|\*\*(.+?)\*\*)/g;
   let last = 0;
   let idx = 0;
+
+  const renderCitationChip = (keys: string[]) => {
+    const chipIdx = idx++;
+    return (
+      <span key={`${keyPrefix}-q-${chipIdx}`} className="rounded bg-indigo-50 px-1 py-0.5 text-[0.85em] font-bold text-indigo-600 border border-indigo-100">
+        {"["}
+        {keys.map((k, i) => {
+          const entry = bibliographyByKey.get(k);
+          const num = keyToNumber.get(k);
+          const label = num ? num.toString() : (entry ? formatCitationChip(entry) : k);
+          return (
+            <Fragment key={`${keyPrefix}-cite-${chipIdx}-${i}`}>
+              {i > 0 ? ", " : ""}
+              {num ? (
+                <Link
+                  href={`#${referenceAnchorId("cite", k)}`}
+                  title={entry?.title ?? k}
+                  className="hover:underline cursor-pointer"
+                >
+                  {label}
+                </Link>
+              ) : (
+                <span title={entry?.title ?? k}>{label}</span>
+              )}
+            </Fragment>
+          );
+        })}
+        {"]"}
+      </span>
+    );
+  };
 
   for (;;) {
     const match = regex.exec(text);
@@ -164,38 +205,27 @@ function renderInlineMarkdown(
           {token.slice(1, -1)}
         </code>,
       );
-    } else if (token.startsWith("\\cite{") && token.endsWith("}") || token.startsWith("[") && token.endsWith("]")) {
-      const isBrackets = token.startsWith("[");
-      const content = isBrackets ? token.slice(1, -1).replace(/^@/, "") : token.slice(6, -1);
-      const keys = content.split(/[,;]/).map((k) => k.trim().replace(/^@/, "")).filter(Boolean);
-      
-      nodes.push(
-        <span key={`${keyPrefix}-q-${idx++}`} className="rounded bg-indigo-50 px-1 py-0.5 text-[0.85em] font-bold text-indigo-600 border border-indigo-100">
-          {"["}
-          {keys.map((k, i) => {
-            const entry = bibliographyByKey.get(k);
-            const num = keyToNumber.get(k);
-            const label = num ? num.toString() : (entry ? formatCitationChip(entry) : k);
-            return (
-              <Fragment key={`${keyPrefix}-cite-${idx}-${i}`}>
-                {i > 0 ? ", " : ""}
-                {num ? (
-                  <Link
-                    href={`#${referenceAnchorId("cite", k)}`}
-                    title={entry?.title ?? k}
-                    className="hover:underline cursor-pointer"
-                  >
-                    {label}
-                  </Link>
-                ) : (
-                  <span title={entry?.title ?? k}>{label}</span>
-                )}
-              </Fragment>
-            );
-          })}
-          {"]"}
-        </span>
-      );
+    } else if (token.startsWith("\\cite{") && token.endsWith("}")) {
+      const keys = token.slice(6, -1).split(",").map((k) => k.trim()).filter(Boolean);
+      nodes.push(renderCitationChip(keys));
+    } else if (token.startsWith("[") && token.endsWith("]")) {
+      const tokenEnd = match.index + token.length;
+      const isLink = text[tokenEnd] === "(";
+      const isDefinition = text[tokenEnd] === ":" && isAtLineStart(text, match.index);
+      const occurrences = isLink || isDefinition
+        ? []
+        : findCitationOccurrences(token, { footnoteLabels, includeBracket: true });
+      let offset = 0;
+      for (const occurrence of occurrences) {
+        if (occurrence.start > offset) {
+          nodes.push(<span key={`${keyPrefix}-t-${idx++}`}>{token.slice(offset, occurrence.start)}</span>);
+        }
+        nodes.push(renderCitationChip(occurrence.keys));
+        offset = occurrence.end;
+      }
+      if (offset < token.length) {
+        nodes.push(<span key={`${keyPrefix}-t-${idx++}`}>{token.slice(offset)}</span>);
+      }
     } else if (token.startsWith("$") && token.endsWith("$")) {
       const expr = token.slice(1, -1).trim();
       const mathHtml = renderMathHtml(expr, false);
@@ -241,6 +271,7 @@ function renderMarkdownBlocks(
   bibliographyByKey: Map<string, BibliographyEntry>,
   keyToNumber: Map<string, number>,
   resolveImageUrl?: (src: string) => string | null,
+  footnoteLabels: ReadonlySet<string> = EMPTY_FOOTNOTE_LABELS,
 ) {
   const nodes: React.ReactNode[] = [];
   const lines = text.replace(/\r\n?/g, "\n").split("\n");
@@ -293,7 +324,7 @@ function renderMarkdownBlocks(
         >
           {quoteLines.map((ql, qIdx) => (
             <p key={`${keyPrefix}-quote-line-${qIdx}`}>
-              {renderInlineMarkdown(ql, `${keyPrefix}-quote-${i}-${qIdx}`, bibliographyByKey, keyToNumber, resolveImageUrl, quote)}
+              {renderInlineMarkdown(ql, `${keyPrefix}-quote-${i}-${qIdx}`, bibliographyByKey, keyToNumber, resolveImageUrl, quote, footnoteLabels)}
             </p>
           ))}
         </blockquote>,
@@ -313,7 +344,7 @@ function renderMarkdownBlocks(
         <p key={`${keyPrefix}-p-${i}`} className="mb-4 last:mb-0">
           {paragraphLines.map((pl, pIdx) => (
             <Fragment key={`${keyPrefix}-p-line-${pIdx}`}>
-              {renderInlineMarkdown(pl, `${keyPrefix}-p-${i}-${pIdx}`, bibliographyByKey, keyToNumber, resolveImageUrl, quote)}
+              {renderInlineMarkdown(pl, `${keyPrefix}-p-${i}-${pIdx}`, bibliographyByKey, keyToNumber, resolveImageUrl, quote, footnoteLabels)}
               {pIdx < paragraphLines.length - 1 ? <br /> : null}
             </Fragment>
           ))}
@@ -402,6 +433,12 @@ export function ArticleViewer({
     for (const entry of bibliography) map.set(entry.key, entry);
     return map;
   }, [bibliography]);
+
+  // `[^label]` with a `[^label]:` definition anywhere in the article is a footnote.
+  const footnoteLabels = useMemo(
+    () => collectFootnoteDefinitionLabels(blocks.map((block) => `${block.heading}\n${block.content}`)),
+    [blocks],
+  );
 
   const keyToNumber = useMemo(() => {
     const map = new Map<string, number>();
@@ -641,6 +678,7 @@ export function ArticleViewer({
                   bibliographyByKey,
                   keyToNumber,
                   resolveImageUrl,
+                  footnoteLabels,
                 )}
               </div>
             </section>

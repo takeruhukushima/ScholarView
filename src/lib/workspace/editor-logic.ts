@@ -80,18 +80,29 @@ export function normalizeEditedBlockInput(
   return { kind: block.kind, text: rawText };
 }
 
+export type CitationTriggerFormat = "bracket" | "footnote" | "latex" | "latex-inline";
+
 export function detectCitationTrigger(
   text: string,
   cursor: number,
-): { start: number; end: number; query: string; format?: "bracket" | "latex" | "latex-inline" } | null {
+): { start: number; end: number; query: string; format?: CitationTriggerFormat } | null {
   const before = text.slice(0, cursor);
   
   const atPos = before.lastIndexOf("@");
   const slashPos = before.lastIndexOf("\\");
   const citePos = before.lastIndexOf("\\cite{");
+  const footnoteBracketPos = before.lastIndexOf("[^");
+  // Position of the `^` so it competes fairly with the other trigger characters.
+  const footnotePos = footnoteBracketPos >= 0 ? footnoteBracketPos + 1 : -1;
 
-  const maxPos = Math.max(atPos, slashPos, citePos);
+  const maxPos = Math.max(atPos, slashPos, citePos, footnotePos);
   if (maxPos < 0) return null;
+
+  if (footnotePos >= 0 && footnotePos === maxPos) {
+    const query = before.slice(footnotePos + 1);
+    if (/[^A-Za-z0-9:_-]/.test(query)) return null;
+    return { start: footnoteBracketPos, end: cursor, query, format: "footnote" };
+  }
 
   if (citePos >= 0 && citePos === maxPos) {
     const content = before.slice(citePos + 6);
