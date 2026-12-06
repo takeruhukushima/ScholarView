@@ -1,6 +1,14 @@
 import { Fragment, type ReactNode, useState } from "react";
-import { BibliographyEntry } from "@/lib/articles/citations";
+import { BibliographyEntry, findCitationOccurrences } from "@/lib/articles/citations";
 import { linkHref, referenceAnchorId, renderMathHtml } from "@/lib/workspace/utils";
+
+const EMPTY_FOOTNOTE_LABELS: ReadonlySet<string> = new Set<string>();
+
+function isFootnoteDefinitionMarker(text: string, index: number, length: number): boolean {
+  if (text[index + length] !== ":") return false;
+  const lineStart = text.lastIndexOf("\n", index - 1) + 1;
+  return /^ {0,3}$/.test(text.slice(lineStart, index));
+}
 
 function CopyButton({ text }: { text: string }) {
   const [copied, setCopied] = useState(false);
@@ -76,6 +84,7 @@ export function renderInlineText(
   options?: {
     citationLookup?: Map<string, BibliographyEntry>;
     citationNumberByKey?: Map<string, number>;
+    footnoteLabels?: ReadonlySet<string>;
     referenceAnchorPrefix?: string;
     isSelected?: boolean;
   },
@@ -83,7 +92,70 @@ export function renderInlineText(
   const nodes: ReactNode[] = [];
   const containerClass = options?.isSelected ? "bg-[#B4D5FF] text-inherit" : "";
   const tokenRegex =
-    /(`[^`]+`|\\cite\{[^}]+\}|\$\$[\s\S]+?\$\$|\$(?:\\.|[^$\n])+\$|\[@[A-Za-z0-9:_-]+\]|\*\*[^*]+\*\*|_[^_]+_|\[[^\]]+\]\((https?:\/\/[^)\s]+)\)|https?:\/\/[^\s]+)/g;
+    /(`[^`]+`|\\cite\{[^}]+\}|\$\$[\s\S]+?\$\$|\$(?:\\.|[^$\n])+\$|\[[^\]]+\]\((https?:\/\/[^)\s]+)\)|(?:\[\^[^[\]\s]+\])+|\[[^[\]\n]*@[^[\]\n]*\]|\*\*[^*]+\*\*|_[^_]+_|https?:\/\/[^\s]+)/g;
+  const renderCitationGroup = (groupKey: string, keys: string[]) => (
+    <span key={groupKey} className="inline-flex items-center text-[#0085FF] font-mono text-[0.85em]">
+      {"["}
+      {keys.map((keyValue, i) => {
+        const matched = options?.citationLookup?.get(keyValue);
+        const number = options?.citationNumberByKey?.get(keyValue);
+        const anchorPrefix = options?.referenceAnchorPrefix ?? "ref";
+        const href = `#${referenceAnchorId(anchorPrefix, keyValue)}`;
+
+        return (
+          <Fragment key={`${groupKey}-key-${i}`}>
+            {i > 0 ? ", " : ""}
+            {number ? (
+              <a
+                href={href}
+                className="hover:underline"
+                title={matched?.title ?? keyValue}
+              >
+                {number}
+              </a>
+            ) : (
+              <span
+                className="bg-amber-100 text-amber-900 rounded px-0.5"
+                title={matched?.title ?? `Missing citation: ${keyValue}`}
+              >
+                ?
+              </span>
+            )}
+          </Fragment>
+        );
+      })}
+      {"]"}
+    </span>
+  );
+  // Renders a `[@...]` / `[^...]` token: citation groups become chips, real
+  // footnote references (labels with a `[^label]:` definition) stay as text.
+  const renderCitationToken = (token: string, tokenKey: string): ReactNode[] => {
+    const occurrences = findCitationOccurrences(token, {
+      footnoteLabels: options?.footnoteLabels ?? EMPTY_FOOTNOTE_LABELS,
+      includeBracket: false,
+    });
+    const parts: ReactNode[] = [];
+    let offset = 0;
+    occurrences.forEach((occurrence, i) => {
+      if (occurrence.start > offset) {
+        parts.push(
+          <span key={`${tokenKey}-text-${i}`} className={containerClass}>
+            {token.slice(offset, occurrence.start)}
+          </span>,
+        );
+      }
+      parts.push(renderCitationGroup(`${tokenKey}-cite-${i}`, occurrence.keys));
+      offset = occurrence.end;
+    });
+    if (offset < token.length) {
+      parts.push(
+        <span key={`${tokenKey}-text-end`} className={containerClass}>
+          {token.slice(offset)}
+        </span>,
+      );
+    }
+    return parts;
+  };
   let cursor = 0;
   let matchIndex = 0;
 
@@ -113,41 +185,7 @@ export function renderInlineText(
     } else if (token.startsWith("\\cite{") && token.endsWith("}")) {
       const content = token.slice(6, -1);
       const keys = content.split(",").map((k) => k.trim()).filter(Boolean);
-      
-      nodes.push(
-        <span key={key} className="inline-flex items-center text-[#0085FF] font-mono text-[0.85em]">
-          {"["}
-          {keys.map((keyValue, i) => {
-            const matched = options?.citationLookup?.get(keyValue);
-            const number = options?.citationNumberByKey?.get(keyValue);
-            const anchorPrefix = options?.referenceAnchorPrefix ?? "ref";
-            const href = `#${referenceAnchorId(anchorPrefix, keyValue)}`;
-            
-            return (
-              <Fragment key={`${key}-key-${i}`}>
-                {i > 0 ? ", " : ""}
-                {number ? (
-                  <a
-                    href={href}
-                    className="hover:underline"
-                    title={matched?.title ?? keyValue}
-                  >
-                    {number}
-                  </a>
-                ) : (
-                  <span
-                    className="bg-amber-100 text-amber-900 rounded px-0.5"
-                    title={matched?.title ?? `Missing citation: ${keyValue}`}
-                  >
-                    ?
-                  </span>
-                )}
-              </Fragment>
-            );
-          })}
-          {"]"}
-        </span>
-      );
+      nodes.push(renderCitationGroup(key, keys));
     } else if (token.startsWith("$$") && token.endsWith("$$")) {
       const expr = token.slice(2, -2).trim();
       const mathHtml = renderMathHtml(expr, true);
@@ -190,44 +228,14 @@ export function renderInlineText(
           </span>,
         );
       }
-    } else if (token.startsWith("[@") && token.endsWith("]")) {
-      const content = token.slice(2, -1);
-      const keys = content.split(/[,;]/).map(k => k.trim().replace(/^@/, "")).filter(Boolean);
-      
+    } else if (token.startsWith("[^") && isFootnoteDefinitionMarker(text, match.index, token.length)) {
       nodes.push(
-        <span key={key} className="inline-flex items-center text-[#0085FF] font-mono text-[0.85em]">
-          {"["}
-          {keys.map((keyValue, i) => {
-            const matched = options?.citationLookup?.get(keyValue);
-            const number = options?.citationNumberByKey?.get(keyValue);
-            const anchorPrefix = options?.referenceAnchorPrefix ?? "ref";
-            const href = `#${referenceAnchorId(anchorPrefix, keyValue)}`;
-            
-            return (
-              <Fragment key={`${key}-key-${i}`}>
-                {i > 0 ? ", " : ""}
-                {number ? (
-                  <a
-                    href={href}
-                    className="hover:underline"
-                    title={matched?.title ?? keyValue}
-                  >
-                    {number}
-                  </a>
-                ) : (
-                  <span
-                    className="bg-amber-100 text-amber-900 rounded px-0.5"
-                    title={matched?.title ?? `Missing citation: ${keyValue}`}
-                  >
-                    ?
-                  </span>
-                )}
-              </Fragment>
-            );
-          })}
-          {"]"}
-        </span>
+        <span key={key} className={containerClass}>
+          {token}
+        </span>,
       );
+    } else if (token.startsWith("[^") || (token.startsWith("[") && token.includes("@") && !token.includes("]("))) {
+      nodes.push(...renderCitationToken(token, key));
     } else if (token.startsWith("**") && token.endsWith("**")) {
       nodes.push(<strong key={key}>{token.slice(2, -2)}</strong>);
     } else if (token.startsWith("_") && token.endsWith("_")) {
@@ -289,6 +297,7 @@ export function renderRichParagraphs(
   options?: {
     citationLookup?: Map<string, BibliographyEntry>;
     citationNumberByKey?: Map<string, number>;
+    footnoteLabels?: ReadonlySet<string>;
     referenceAnchorPrefix?: string;
     resolveImageSrc?: (input: string) => string;
     isSelected?: boolean;
@@ -389,6 +398,7 @@ export function renderRichParagraphs(
                 {
                   citationLookup: options?.citationLookup,
                   citationNumberByKey: options?.citationNumberByKey,
+                  footnoteLabels: options?.footnoteLabels,
                   referenceAnchorPrefix: options?.referenceAnchorPrefix,
                   isSelected: options?.isSelected,
                 },
@@ -458,6 +468,7 @@ export function renderRichParagraphs(
                 {
                   citationLookup: options?.citationLookup,
                   citationNumberByKey: options?.citationNumberByKey,
+                  footnoteLabels: options?.footnoteLabels,
                   referenceAnchorPrefix: options?.referenceAnchorPrefix,
                   isSelected: options?.isSelected,
                 },
@@ -485,6 +496,7 @@ export function renderRichParagraphs(
                 {
                   citationLookup: options?.citationLookup,
                   citationNumberByKey: options?.citationNumberByKey,
+                  footnoteLabels: options?.footnoteLabels,
                   referenceAnchorPrefix: options?.referenceAnchorPrefix,
                   isSelected: options?.isSelected,
                 },
@@ -515,6 +527,7 @@ export function renderRichParagraphs(
               {
                 citationLookup: options?.citationLookup,
                 citationNumberByKey: options?.citationNumberByKey,
+                footnoteLabels: options?.footnoteLabels,
                 referenceAnchorPrefix: options?.referenceAnchorPrefix,
                 isSelected: options?.isSelected,
               }

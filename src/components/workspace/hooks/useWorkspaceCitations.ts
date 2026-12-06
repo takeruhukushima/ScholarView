@@ -6,6 +6,7 @@ import {
 } from "@/lib/workspace/types";
 import { 
   BibliographyEntry,
+  collectFootnoteDefinitionLabels,
   extractCitationKeysFromText,
   parseBibtexEntries,
   formatBibtexSource
@@ -100,6 +101,11 @@ export function useWorkspaceCitations({
     return map;
   }, [articleBibliography]);
 
+  const footnoteLabels = useMemo(
+    () => (isImageWorkspaceFile ? new Set<string>() : collectFootnoteDefinitionLabels(sourceText)),
+    [isImageWorkspaceFile, sourceText],
+  );
+
   const citationKeys = useMemo(
     () => (isImageWorkspaceFile ? [] : extractCitationKeysFromText(sourceText)),
     [isImageWorkspaceFile, sourceText],
@@ -177,7 +183,10 @@ export function useWorkspaceCitations({
       if (!citationMenu) return;
       
       let replacement = `[@${entry.key}]`;
-      if (citationMenu.format === "latex") {
+      if (citationMenu.format === "footnote") {
+        // Keep the syntax the author chose; do not rewrite to [@key].
+        replacement = `[^${entry.key}]`;
+      } else if (citationMenu.format === "latex") {
         replacement = `\\cite{${entry.key}}`;
       } else if (citationMenu.format === "latex-inline") {
         replacement = entry.key;
@@ -252,6 +261,7 @@ export function useWorkspaceCitations({
     resolvedBibliography,
     missingCitationKeys,
     citationNumberByKey,
+    footnoteLabels,
     renderCitationLookup,
     updateCitationMenu,
     filteredCitationEntries,

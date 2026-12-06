@@ -44,6 +44,19 @@ describe('editor-logic', () => {
       expect(result).toMatchObject({ query: 'key:2020' });
     });
 
+    it('detects [^ trigger with footnote format', () => {
+      expect(detectCitationTrigger('See [^', 6)).toMatchObject({ start: 4, end: 6, query: '', format: 'footnote' });
+      expect(detectCitationTrigger('See [^do', 8)).toMatchObject({ start: 4, query: 'do', format: 'footnote' });
+    });
+
+    it('does not trigger [^ once the reference is closed', () => {
+      expect(detectCitationTrigger('See [^doe] ', 11)).toBeNull();
+    });
+
+    it('keeps [@ after an earlier [^ reference', () => {
+      expect(detectCitationTrigger('[^a] and [@b', 12)).toMatchObject({ start: 9, query: 'b', format: 'bracket' });
+    });
+
     it('stops on invalid characters in query', () => {
       const result = detectCitationTrigger('@key!', 5);
       expect(result).toBeNull();

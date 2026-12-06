@@ -80,4 +80,30 @@ describe('useWorkspaceCitations hook', () => {
     });
     expect(result.current.projectBibEntries[0].rawBibtex).toContain('scholarviewcsl');
   });
+  it('inserts [^key] when the menu was opened with [^', () => {
+    const setEditorBlocks = vi.fn();
+    const { result } = renderHook(() => useWorkspaceCitations({ ...defaultProps, setEditorBlocks }));
+
+    act(() => {
+      result.current.updateCitationMenu('block1', 'See [^ke', 8);
+    });
+    expect(result.current.citationMenu?.format).toBe('footnote');
+
+    act(() => {
+      result.current.applyCitationSuggestion(result.current.filteredCitationEntries[0]);
+    });
+    const updater = setEditorBlocks.mock.calls[0][0] as (blocks: { id: string; kind: string; text: string }[]) => { text: string }[];
+    expect(updater([{ id: 'block1', kind: 'paragraph', text: 'See [^ke' }])[0].text).toBe('See [^key1]');
+  });
+
+  it('resolves [^key] citations and ignores defined footnotes', () => {
+    const { result } = renderHook(() => useWorkspaceCitations({
+      ...defaultProps,
+      sourceText: 'Text[^note] with [^key1] and [@key1]\n\n[^note]: footnote',
+    }));
+    expect(result.current.resolvedBibliography.map((entry) => entry.key)).toEqual(['key1']);
+    expect(result.current.citationNumberByKey.get('key1')).toBe(1);
+    expect(result.current.missingCitationKeys).toEqual([]);
+    expect(result.current.footnoteLabels.has('note')).toBe(true);
+  });
 });

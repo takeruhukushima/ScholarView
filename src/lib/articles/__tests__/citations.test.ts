@@ -3,6 +3,9 @@ import {
   parseBibtexEntries,
   formatBibtexSource,
   extractCitationKeysFromText,
+  extractCitationKeysFromBlocks,
+  findCitationOccurrences,
+  collectFootnoteDefinitionLabels,
   formatCitationChip,
   formatBibliographyIEEE
 } from '../citations';
@@ -115,6 +118,94 @@ More Comment
       const text = "[@key1] and again [@key1]";
       const keys = extractCitationKeysFromText(text);
       expect(keys).toEqual(['key1']);
+    });
+  });
+
+  describe('citation syntaxes', () => {
+    it('treats [@key] and [^key] as the same key', () => {
+      expect(extractCitationKeysFromText('A [@doe2020].')).toEqual(['doe2020']);
+      expect(extractCitationKeysFromText('A [^doe2020].')).toEqual(['doe2020']);
+    });
+
+    it('extracts grouped pandoc and adjacent footnote-style citations', () => {
+      expect(extractCitationKeysFromText('A [@k1; @k2] B [@k3, @k4]')).toEqual(['k1', 'k2', 'k3', 'k4']);
+      expect(extractCitationKeysFromText('A [^k1][^k2]')).toEqual(['k1', 'k2']);
+    });
+
+    it('deduplicates the same key across both syntaxes, keeping first-appearance order', () => {
+      expect(extractCitationKeysFromText('[^b] then [@a] then [@b] and [^a]')).toEqual(['b', 'a']);
+    });
+
+    it('keeps existing legacy forms working', () => {
+      expect(extractCitationKeysFromText('[key] \\cite{c1, c2} [@k1, @k2]')).toEqual(['key', 'c1', 'c2', 'k1', 'k2']);
+    });
+
+    it('does not treat a defined footnote as a citation', () => {
+      const text = 'Claim[^note] and cite [^doe2020].\n\n[^note]: This is a real footnote.';
+      expect(extractCitationKeysFromText(text)).toEqual(['doe2020']);
+      expect(collectFootnoteDefinitionLabels(text)).toEqual(new Set(['note']));
+    });
+
+    it('still extracts citations written inside a footnote definition body', () => {
+      expect(extractCitationKeysFromText('X[^n]\n\n[^n]: See [@doe2020].')).toEqual(['doe2020']);
+    });
+
+    it('splits a footnote-style run around a real footnote', () => {
+      const text = 'A [^k1][^note][^k2]\n\n[^note]: footnote';
+      const occurrences = findCitationOccurrences(text);
+      expect(occurrences.map((o) => o.keys)).toEqual([['k1'], ['k2']]);
+    });
+
+    it('collects footnote definitions across all blocks', () => {
+      const blocks = [
+        { level: 1 as const, heading: 'Intro', content: 'Claim[^note] and [^doe2020] [@smith]' },
+        { level: 1 as const, heading: 'Notes', content: '[^note]: Defined in another block.' },
+      ];
+      expect(extractCitationKeysFromBlocks(blocks)).toEqual(['doe2020', 'smith']);
+    });
+
+    it('ignores inline code and fenced code blocks', () => {
+      const text = [
+        'Real [@real] and `[@inline]` and `[^inline2]`.',
+        '```',
+        '[@fenced] [^fenced2] \\cite{fenced3}',
+        '```',
+        '~~~md',
+        '[@tilde]',
+        '~~~',
+        'After [^after].',
+      ].join('\n');
+      expect(extractCitationKeysFromText(text)).toEqual(['real', 'after']);
+    });
+
+    it('ignores link text and link URLs', () => {
+      const text = 'See [docs](https://example.com/[@inurl]) and <https://x.org/[@auto]> and [@ok].';
+      expect(extractCitationKeysFromText(text)).toEqual(['ok']);
+    });
+
+    it('extracts only keys from pandoc citations with locators', () => {
+      expect(extractCitationKeysFromText('[@key, p. 42]')).toEqual(['key']);
+      expect(extractCitationKeysFromText('[@key1; @key2, pp. 10-12]')).toEqual(['key1', 'key2']);
+      expect(extractCitationKeysFromText('[see @doe99, chap. 3; also @smith04]')).toEqual(['doe99', 'smith04']);
+    });
+
+    it('returns structured occurrences with offsets, syntax and locators', () => {
+      const text = 'A [@k1; @k2, p. 3] B [^k3][^k4] C \\cite{k5}';
+      const occurrences = findCitationOccurrences(text);
+      expect(occurrences.map(({ keys, syntax, raw }) => ({ keys, syntax, raw }))).toEqual([
+        { keys: ['k1', 'k2'], syntax: 'pandoc', raw: '[@k1; @k2, p. 3]' },
+        { keys: ['k3', 'k4'], syntax: 'footnote-style', raw: '[^k3][^k4]' },
+        { keys: ['k5'], syntax: 'latex', raw: '\\cite{k5}' },
+      ]);
+      expect(occurrences[0].items[1]).toEqual({ key: 'k2', locator: 'p. 3' });
+      for (const occurrence of occurrences) {
+        expect(text.slice(occurrence.start, occurrence.end)).toBe(occurrence.raw);
+      }
+    });
+
+    it('reports legacy bare brackets with the bracket syntax', () => {
+      expect(findCitationOccurrences('[key]')[0]).toMatchObject({ keys: ['key'], syntax: 'bracket' });
+      expect(findCitationOccurrences('[key]', { includeBracket: false })).toEqual([]);
     });
   });
 
