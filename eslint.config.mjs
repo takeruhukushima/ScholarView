@@ -14,6 +14,7 @@ const eslintConfig = defineConfig([
     "docs/**",
     "next-env.d.ts",
     "src/lexicons/**",
+    "packages/*/dist/**",
   ]),
 ]);
 

@@ -117,6 +117,72 @@ async function main() {
     `${JSON.stringify(metadata, null, 2)}\n`,
     "utf8",
   );
+
+  await writeMcpClientMetadata(baseUrl, outputDir, logoFile);
+}
+
+// Local MCP server (packages/mcp) hosted OAuth client. Separate from the web
+// client above: native application, minimal scopes, no delete permission.
+// Generated only when WADACHI_MCP_REDIRECT_URI is set; no redirect URI or
+// URI scheme is hard-coded here.
+const MCP_OAUTH_SCOPE =
+  "atproto " +
+  "blob:image/* " +
+  "repo:sci.peer.article?action=create&action=update " +
+  "repo:app.bsky.feed.post?action=create";
+
+function isNativeRedirectUri(raw) {
+  try {
+    const url = new URL(raw);
+    if (url.protocol === "http:") {
+      return url.hostname === "127.0.0.1" || url.hostname === "[::1]";
+    }
+    // Private-use URI scheme (reverse-domain, e.g. "com.example.app:/callback").
+    return /^[a-z][a-z0-9+-]*(\.[a-z0-9+-]+)+:$/i.test(url.protocol);
+  } catch {
+    return false;
+  }
+}
+
+async function writeMcpClientMetadata(baseUrl, outputDir, logoFile) {
+  const redirectUris = (process.env.WADACHI_MCP_REDIRECT_URI || "")
+    .split(/[\s,]+/)
+    .filter(Boolean);
+  if (redirectUris.length === 0) {
+    console.log("Skipping mcp-client-metadata.json (WADACHI_MCP_REDIRECT_URI is not set).");
+    return;
+  }
+  if (!baseUrl.startsWith("https://")) {
+    console.warn(
+      `Skipping mcp-client-metadata.json: client_id must be https (base URL is ${baseUrl}).`,
+    );
+    return;
+  }
+  const invalid = redirectUris.filter((uri) => !isNativeRedirectUri(uri));
+  if (invalid.length > 0) {
+    throw new Error(
+      `WADACHI_MCP_REDIRECT_URI must be loopback (http://127.0.0.1:<port>/...) or a private-use scheme: ${invalid.join(", ")}`,
+    );
+  }
+
+  const mcpMetadata = {
+    client_id: `${baseUrl}/mcp-client-metadata.json`,
+    client_name: "Wadachi MCP",
+    client_uri: baseUrl,
+    logo_uri: `${baseUrl}/${logoFile}`,
+    redirect_uris: redirectUris,
+    scope: MCP_OAUTH_SCOPE,
+    grant_types: ["authorization_code", "refresh_token"],
+    response_types: ["code"],
+    token_endpoint_auth_method: "none",
+    application_type: "native",
+    dpop_bound_access_tokens: true,
+  };
+  await writeFile(
+    resolve(outputDir, "mcp-client-metadata.json"),
+    `${JSON.stringify(mcpMetadata, null, 2)}\n`,
+    "utf8",
+  );
 }
 
 main().catch((error) => {

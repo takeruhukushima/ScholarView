@@ -1,6 +1,7 @@
 packages:
   - "."
   - "docs"
+  - "packages/*"
 
 # Dependency build scripts. pnpm fails installs in CI when a package with a
 # build script has no explicit decision here.

@@ -1,0 +1,55 @@
+{
+  "name": "@wadachi/mcp",
+  "version": "0.1.0",
+  "private": false,
+  "type": "module",
+  "description": "Official local MCP server for Wadachi: prepare and publish sci.peer.article records to your own AT Protocol PDS.",
+  "license": "AGPL-3.0-only",
+  "bin": {
+    "wadachi-mcp": "dist/index.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "dev": "tsx src/index.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.test.json",
+    "prepublishOnly": "pnpm run typecheck && pnpm run test && pnpm run build"
+  },
+  "dependencies": {
+    "@atproto/lex": "^0.8.1",
+    "@atproto/oauth-client-node": "^0.5.24",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@napi-rs/keyring": "^2.1.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^20.19.33",
+    "tsx": "^4.23.15",
+    "typescript": "~5.9.3",
+    "vitest": "^4.0.18"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/takeruhukushima/Wadachi.git",
+    "directory": "packages/mcp"
+  },
+  "homepage": "https://github.com/takeruhukushima/Wadachi/tree/main/packages/mcp#readme",
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "atproto",
+    "bluesky",
+    "wadachi"
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}
