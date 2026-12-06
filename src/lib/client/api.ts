@@ -102,8 +102,13 @@ import type {
   WorkspaceFileNode,
 } from "@/lib/types";
 import { resolveWorkspaceImports } from "@/lib/workspace/imports";
+import { parseArticleValue } from "@/lib/articles/record";
+import { resolvePdsEndpoint } from "@/lib/atproto/did";
+import { invalidateGlobalFeedCache } from "@/lib/feed/global-feed";
 import { evaluateSync, hashContent } from "@/lib/workspace/reconcile";
 import { initialContentForFileType } from "@/lib/workspace/templates";
+
+export { parseArticleValue };
 
 const MAX_TITLE_LENGTH = 300;
 const MAX_COMMENT_LENGTH = 2_000;
@@ -378,69 +383,6 @@ async function buildWorkspaceArticleImageAssets(
   }
 
   return [...assetsByPath.values()];
-}
-
-export function parseArticleValue(value: unknown): {
-  title: string;
-  authors: ArticleAuthor[];
-  blocks: ArticleBlock[];
-  bibliography: ReturnType<typeof normalizeBibliography>;
-  images: ArticleImageAsset[];
-  createdAt: string;
-  sourcePath: string | null;
-} | null {
-  try {
-    const parsed = sci.peer.article.$parse(value);
-    const blocks = normalizeBlocks(parsed.blocks);
-    if (!parsed.title.trim() || blocks.length === 0) return null;
-    return {
-      title: parsed.title.trim(),
-      authors: (parsed.authors ?? []) as ArticleAuthor[],
-      blocks,
-      bibliography: normalizeBibliography((parsed as { bibliography?: unknown }).bibliography),
-      images: (parsed.images ?? []) as unknown as ArticleImageAsset[],
-      createdAt: parsed.createdAt,
-      sourcePath: typeof parsed.sourcePath === "string" ? parsed.sourcePath : null,
-    };
-  } catch {
-    const obj = asObject(value);
-    if (!obj) return null;
-
-    const title = asString(obj.title).trim();
-    const blocks = normalizeBlocks(obj.blocks);
-    if (!title || blocks.length === 0) return null;
-
-    const authorsRaw = Array.isArray(obj.authors) ? obj.authors : [];
-    const authors: ArticleAuthor[] = authorsRaw.map((a) => {
-      const o = asObject(a) || {};
-      return {
-        name: asString(o.name),
-        did: o.did ? asString(o.did) : undefined,
-        affiliation: o.affiliation ? asString(o.affiliation) : undefined,
-      };
-    });
-
-    const imagesRaw = Array.isArray(obj.images) ? obj.images : [];
-    const images: ArticleImageAsset[] = imagesRaw.map((img) => {
-      const o = asObject(img) || {};
-      return {
-        path: asString(o.path),
-        alt: o.alt ? asString(o.alt) : undefined,
-        blob: o.blob as ArticleImageAsset["blob"],
-      };
-    });
-
-    const createdAtRaw = asString(obj.createdAt);
-    return {
-      title,
-      authors,
-      blocks,
-      bibliography: normalizeBibliography(obj.bibliography),
-      images,
-      createdAt: createdAtRaw || new Date().toISOString(),
-      sourcePath: obj.sourcePath ? asString(obj.sourcePath) : null,
-    };
-  }
 }
 
 async function syncOwnArticlesFromRepo(options?: { force?: boolean }): Promise<void> {
@@ -1486,24 +1428,6 @@ function transformRecordToArticleDetail(
     images,
     sourcePath: typeof record.sourcePath === "string" ? record.sourcePath : null,
   };
-}
-
-async function resolvePdsEndpoint(did: string): Promise<string | null> {
-  try {
-    const res = await fetch(`https://plc.directory/${encodeURIComponent(did)}`, {
-      cache: "force-cache",
-    });
-    if (!res.ok) return null;
-    const doc = (await res.json()) as {
-      service?: Array<{ id: string; type: string; serviceEndpoint: string }>;
-    };
-    const pds = doc.service?.find(
-      (s) => s.id === "#atproto_pds" || s.type === "AtprotoPersonalDataServer",
-    );
-    return pds?.serviceEndpoint ?? null;
-  } catch {
-    return null;
-  }
 }
 
 function bytesToBase64(bytes: Uint8Array): string {
@@ -3667,6 +3591,12 @@ async function routeApiRequest(
   // GitHub Pages; strip the base path once before the api routing below.
   const pathParts = parsePathname(stripBasePath(url.pathname));
   if (pathParts.length < 2 || pathParts[0] !== "api") return null;
+
+  // Any write (publish / update / delete) may change what the top-page feed
+  // shows; drop its short-lived cache so the author sees the change at once.
+  if (request.method !== "GET" && request.method !== "HEAD") {
+    invalidateGlobalFeedCache();
+  }
 
   if (pathParts[1] === "articles") {
     return handleArticlesPath(request, url, pathParts, originalFetch);

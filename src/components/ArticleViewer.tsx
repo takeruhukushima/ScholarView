@@ -521,7 +521,7 @@ export function ArticleViewer({
         throw new Error(data.error || "Failed to delete article");
       }
 
-      router.push("/");
+      router.push("/workspace");
       router.refresh();
     } catch (err) {
       setDeleteError(err instanceof Error ? err.message : "Failed to delete article");
