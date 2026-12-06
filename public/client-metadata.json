@@ -2,7 +2,7 @@
   "client_id": "http://127.0.0.1:3000/client-metadata.json",
   "client_name": "ScholarView",
   "client_uri": "http://127.0.0.1:3000",
-  "logo_uri": "http://127.0.0.1:3000/favicon.ico",
+  "logo_uri": "http://127.0.0.1:3000/favicon.svg",
   "redirect_uris": [
     "http://127.0.0.1:3000"
   ],
