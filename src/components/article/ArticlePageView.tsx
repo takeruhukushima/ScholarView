@@ -302,7 +302,7 @@ function ArticlePageClient({ did, rkey }: ArticlePageViewProps) {
   };
 
   const openFile = async (f: WorkspaceFile) => {
-    router.push(`/?fileId=${encodeURIComponent(f.id)}`);
+    router.push(`/workspace?fileId=${encodeURIComponent(f.id)}`);
   };
 
   if (loading) {
@@ -322,7 +322,7 @@ function ArticlePageClient({ did, rkey }: ArticlePageViewProps) {
           </div>
           <h2 className="mb-2 text-lg font-bold text-red-900">Error</h2>
           <p className="text-sm text-red-700">{error ?? "Article not found"}</p>
-          <Link href="/" className="mt-6 inline-flex rounded-lg bg-red-600 px-4 py-2 text-sm font-bold text-white hover:bg-red-700 transition-colors">
+          <Link href="/workspace" className="mt-6 inline-flex rounded-lg bg-red-600 px-4 py-2 text-sm font-bold text-white hover:bg-red-700 transition-colors">
             Back to workspace
           </Link>
         </div>

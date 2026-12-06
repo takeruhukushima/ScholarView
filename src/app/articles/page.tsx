@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 
+import { ArticleCard } from "@/components/feed/ArticleCard";
 import { buildArticlePath, extractDidAndRkey } from "@/lib/articles/uri";
 import { installClientFetchBridge } from "@/lib/client/fetch-bridge";
 import type { ArticleSummary } from "@/lib/types";
@@ -59,7 +60,10 @@ export default function ArticlesPage() {
   const resultLabel = useMemo(() => `${articles.length} result(s)`, [articles.length]);
 
   useEffect(() => {
-    void search("");
+    // The workspace sidebar links here as /articles?q=…
+    const initial = new URLSearchParams(window.location.search).get("q") ?? "";
+    setQuery(initial);
+    void search(initial);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -68,12 +72,20 @@ export default function ArticlesPage() {
       <div className="mx-auto max-w-5xl rounded-xl border bg-white p-4 shadow-sm md:p-6">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-semibold text-slate-900">All Articles</h1>
-            <p className="text-sm text-slate-500">Search and browse all published articles</p>
+            <h1 className="text-2xl font-semibold text-slate-900">Search articles</h1>
+            <p className="text-sm text-slate-500">
+              Search articles indexed on this device. For every author&apos;s latest articles, see
+              the home feed.
+            </p>
           </div>
-          <Link href="/" className="rounded-md border px-3 py-1.5 text-sm hover:bg-slate-50">
-            Back to Workspace
-          </Link>
+          <div className="flex gap-2">
+            <Link href="/" className="rounded-md border px-3 py-1.5 text-sm hover:bg-slate-50">
+              Home feed
+            </Link>
+            <Link href="/workspace" className="rounded-md border px-3 py-1.5 text-sm hover:bg-slate-50">
+              Workspace
+            </Link>
+          </div>
         </div>
 
         <form
@@ -111,21 +123,22 @@ export default function ArticlesPage() {
           <ul className="space-y-2">
             {articles.map((article) => (
               <li key={article.uri}>
-                <Link
+                <ArticleCard
                   href={buildArticlePath(article.did, article.rkey)}
-                  className="block rounded-md border p-3 hover:bg-slate-50"
-                >
-                  <p className="text-sm font-medium text-slate-900">{article.title}</p>
-                  {article.authors?.length > 0 && (
-                    <p className="mt-0.5 text-[11px] text-slate-600">
-                      {article.authors.map((a) => a.name || a.did).join(", ")}
-                    </p>
-                  )}
-                  <p className="mt-1 text-xs text-slate-500">
-                    @{article.handle ?? article.authorDid} ·{" "}
-                    {new Date(article.createdAt).toLocaleDateString("ja-JP")}
-                  </p>
-                </Link>
+                  title={article.title}
+                  authorName={
+                    article.authors?.find((a) => a.name?.trim())?.name ??
+                    article.handle ??
+                    article.authorDid
+                  }
+                  handle={article.handle}
+                  createdAt={article.createdAt}
+                  coAuthors={
+                    article.authors?.length > 1
+                      ? article.authors.map((a) => a.name || a.did).join(", ")
+                      : undefined
+                  }
+                />
               </li>
             ))}
           </ul>
