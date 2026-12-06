@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from "node:fs/promises";
+import { access, mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 
 const DEFAULT_PUBLIC_URL = "http://127.0.0.1:3000";
@@ -31,15 +31,31 @@ function toUrlString(raw) {
   return `https://${raw}`;
 }
 
+// Returns the public app URL without a trailing slash. The pathname is kept so
+// project-site deployments (https://user.github.io/ScholarView) get a client_id
+// and redirect_uri under their base path.
 function normalizeBaseUrl(raw) {
   const url = new URL(toUrlString(raw));
-  url.pathname = "";
   url.search = "";
   url.hash = "";
   if (!isLoopbackHost(url.hostname)) {
     url.protocol = "https:";
   }
-  return url.toString().replace(/\/$/, "");
+  const pathname = url.pathname.replace(/\/+$/, "");
+  return `${url.origin}${pathname}`;
+}
+
+function hasPathComponent(baseUrl) {
+  return new URL(baseUrl).pathname.replace(/\/+$/, "") !== "";
+}
+
+async function fileExists(path) {
+  try {
+    await access(path);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 async function main() {
@@ -66,15 +82,27 @@ async function main() {
     process.env.NEXT_PUBLIC_SITE_URL ||
     (isVercel ? vercelHost : "") ||
     process.env.PUBLIC_URL ||
+    process.env.NEXT_PUBLIC_PUBLIC_URL ||
     DEFAULT_PUBLIC_URL;
   const baseUrl = normalizeBaseUrl(rawPublicUrl);
+
+  // Root deployments keep the historical redirect_uri (bare origin). Subpath
+  // deployments need the trailing slash: oauth-client-browser matches the
+  // callback by exact pathname, and with trailingSlash the app root is served
+  // at "/ScholarView/".
+  const redirectUri = hasPathComponent(baseUrl) ? `${baseUrl}/` : baseUrl;
+
+  const outputDir = resolve(process.cwd(), "public");
+  const logoFile = (await fileExists(resolve(outputDir, "favicon.svg")))
+    ? "favicon.svg"
+    : "favicon.ico";
 
   const metadata = {
     client_id: `${baseUrl}/client-metadata.json`,
     client_name: "ScholarView",
     client_uri: baseUrl,
-    logo_uri: `${baseUrl}/favicon.ico`,
-    redirect_uris: [baseUrl],
+    logo_uri: `${baseUrl}/${logoFile}`,
+    redirect_uris: [redirectUri],
     scope: OAUTH_SCOPE,
     grant_types: ["authorization_code", "refresh_token"],
     response_types: ["code"],
@@ -83,7 +111,6 @@ async function main() {
     dpop_bound_access_tokens: true,
   };
 
-  const outputDir = resolve(process.cwd(), "public");
   await mkdir(outputDir, { recursive: true });
   await writeFile(
     resolve(outputDir, "client-metadata.json"),

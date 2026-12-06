@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { Suspense, useEffect, useMemo, useState } from "react";
-import { useParams } from "next/navigation";
 
 import { ArticleComposer } from "@/components/ArticleComposer";
 import type { ArticleBlock } from "@/lib/articles/blocks";
@@ -29,10 +28,14 @@ function blocksToContent(blocks: ArticleBlock[], sourceFormat: "markdown" | "tex
     .join("\n\n");
 }
 
-function EditArticlePageClient() {
-  const params = useParams<{ did: string; rkey: string }>();
-  const did = params.did ? decodeURIComponent(params.did) : "";
-  const rkey = params.rkey ? decodeURIComponent(params.rkey) : "";
+interface ArticleEditPageViewProps {
+  /** Already-decoded article DID (route wrappers handle URL decoding). */
+  did: string;
+  /** Already-decoded record key. */
+  rkey: string;
+}
+
+function EditArticlePageClient({ did, rkey }: ArticleEditPageViewProps) {
 
   const [loading, setLoading] = useState(true);
   const [sessionDid, setSessionDid] = useState<string | null>(null);
@@ -156,7 +159,11 @@ function EditArticlePageClient() {
   );
 }
 
-export default function EditArticlePage() {
+/**
+ * Article editor screen shared by the dynamic route (/article/<did>/<rkey>/edit,
+ * server builds) and the static query route (/article/edit/?did=&rkey=, GitHub Pages).
+ */
+export function ArticleEditPageView({ did, rkey }: ArticleEditPageViewProps) {
   return (
     <Suspense
       fallback={
@@ -165,7 +172,7 @@ export default function EditArticlePage() {
         </main>
       }
     >
-      <EditArticlePageClient />
+      <EditArticlePageClient did={did} rkey={rkey} />
     </Suspense>
   );
 }

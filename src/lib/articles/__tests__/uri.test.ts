@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import {
   buildArticleUri,
   buildArticlePath,
@@ -7,7 +7,11 @@ import {
   parseArticleUri,
   extractQuoteFromExternalUri,
   extractDidAndRkey,
-  getPublicBaseUrl
+  getPublicBaseUrl,
+  buildArticleUrl,
+  buildArticleEditPath,
+  matchArticlePathSegments,
+  safeDecodeRouteParam,
 } from '../uri';
 
 describe('uri logic', () => {
@@ -98,6 +102,86 @@ describe('uri logic', () => {
 
     it('returns null for invalid URI', () => {
       expect(buildBskyPostUrl('not-a-uri')).toBeNull();
+    });
+  });
+
+  describe('subpath deployments (GitHub Pages)', () => {
+    afterEach(() => {
+      vi.unstubAllEnvs();
+      vi.resetModules();
+    });
+
+    it('keeps the base path in public article URLs', () => {
+      expect(buildArticleUrl('https://takeruhukushima.github.io/ScholarView', did, rkey, 'q')).toBe(
+        `https://takeruhukushima.github.io/ScholarView/article/${did}/${rkey}?quote=q`,
+      );
+      expect(buildArticleUrl('https://takeruhukushima.github.io/ScholarView/', did, rkey)).toBe(
+        `https://takeruhukushima.github.io/ScholarView/article/${did}/${rkey}`,
+      );
+      expect(buildArticleUrl('https://scholar-view.vercel.app', did, rkey)).toBe(
+        `https://scholar-view.vercel.app/article/${did}/${rkey}`,
+      );
+    });
+
+    it('uses NEXT_PUBLIC_PUBLIC_URL including its path for shareable URLs', async () => {
+      vi.stubEnv('NEXT_PUBLIC_PUBLIC_URL', 'https://takeruhukushima.github.io/ScholarView/');
+      vi.resetModules();
+      const mod = await import('../uri');
+      expect(mod.getPublicBaseUrl()).toBe('https://takeruhukushima.github.io/ScholarView');
+      expect(mod.buildScholarViewArticleUrl(did, rkey)).toBe(
+        `https://takeruhukushima.github.io/ScholarView/article/${did}/${rkey}`,
+      );
+    });
+
+    it('falls back to origin + base path in the browser', async () => {
+      vi.stubEnv('NEXT_PUBLIC_PUBLIC_URL', '');
+      vi.stubEnv('NEXT_PUBLIC_BASE_PATH', '/ScholarView');
+      vi.resetModules();
+      const mod = await import('../uri');
+      expect(mod.getPublicBaseUrl()).toBe(`${window.location.origin}/ScholarView`);
+    });
+
+    it('routes internal navigation to the static query pages', async () => {
+      vi.stubEnv('NEXT_PUBLIC_STATIC_EXPORT', '1');
+      vi.resetModules();
+      const mod = await import('../uri');
+      expect(mod.buildArticlePath(did, rkey)).toBe('/article/?did=did%3Aplc%3A123&rkey=abc-123');
+      expect(mod.buildArticleEditPath(did, rkey)).toBe(
+        '/article/edit/?did=did%3Aplc%3A123&rkey=abc-123',
+      );
+      // Shareable URLs keep the canonical path format.
+      expect(mod.buildArticleUrl('https://h/ScholarView', did, rkey)).toBe(
+        `https://h/ScholarView/article/${did}/${rkey}`,
+      );
+    });
+
+    it('keeps dynamic paths on server builds', () => {
+      expect(buildArticleEditPath(did, rkey)).toBe(`/article/${did}/${rkey}/edit`);
+    });
+
+    it('extracts did/rkey from subpath and query URLs', () => {
+      expect(
+        extractDidAndRkey(`https://takeruhukushima.github.io/ScholarView/article/${did}/${rkey}`),
+      ).toEqual({ did, rkey });
+      expect(
+        extractDidAndRkey(
+          'https://takeruhukushima.github.io/ScholarView/article/?did=did%3Aplc%3A123&rkey=abc-123',
+        ),
+      ).toEqual({ did, rkey });
+      expect(extractDidAndRkey('https://example.com/a/b/article/x/y')).toBeNull();
+    });
+
+    it('matches article path segments at root or under one base segment', () => {
+      expect(matchArticlePathSegments(`/article/${did}/${rkey}`)).toEqual({ did, rkey });
+      expect(matchArticlePathSegments(`/ScholarView/article/${did}/${rkey}/edit`)).toEqual({ did, rkey });
+      expect(matchArticlePathSegments('/article/edit/x')).toBeNull();
+      expect(matchArticlePathSegments('/article/')).toBeNull();
+    });
+
+    it('decodes route params safely', () => {
+      expect(safeDecodeRouteParam('did%253Aplc%253Ax', 2)).toBe('did:plc:x');
+      expect(safeDecodeRouteParam('did%3Aplc%3Ax')).toBe('did:plc:x');
+      expect(safeDecodeRouteParam('bad%E0%A4%A', 2)).toBe('bad%E0%A4%A');
     });
   });
 });

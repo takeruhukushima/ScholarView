@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { buildArticlePath } from "@/lib/articles/uri";
 import { ArticleSummary } from "@/lib/types";
 
 interface ArticleListProps {
@@ -63,7 +64,7 @@ export function ArticleList({
               
               <div className="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-all">
                 <Link
-                  href={`/article/${encodeURIComponent(article.did)}/${encodeURIComponent(article.rkey)}`}
+                  href={buildArticlePath(article.did, article.rkey)}
                   target="_blank"
                   className="rounded p-1 text-slate-300 hover:bg-white hover:text-indigo-600 transition-all"
                   title="View Public Page"
