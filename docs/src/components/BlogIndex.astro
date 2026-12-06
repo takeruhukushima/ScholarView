@@ -4,7 +4,7 @@ import '../styles/global.css';
 import Header from './Header.svelte';
 import Footer from './Footer.svelte';
 import { autoLangScript } from '../i18n/auto-lang.mjs';
-import { blogEntryLang, blogSlug, dateLocales, localizePath, switchLangPath, useTranslations, type Lang } from '../i18n/ui';
+import { blogEntryLang, blogSlug, dateLocales, localizePath, switchLangPath, useTranslations, withBase, BASE_PATH, type Lang } from '../i18n/ui';
 
 interface Props {
 	lang: Lang;
@@ -25,8 +25,8 @@ const posts = (await getCollection('blog', (entry) => blogEntryLang(entry.id) ==
 <html lang={lang}>
 	<head>
 		<meta charset="utf-8" />
-		<script is:inline set:html={autoLangScript} />
-		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+		<script is:inline set:html={autoLangScript(BASE_PATH)} />
+		<link rel="icon" type="image/svg+xml" href={withBase('/favicon.svg')} />
 		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
 		<meta name="generator" content={Astro.generator} />
 		<title>{t('blog.title')} - ScholarView</title>

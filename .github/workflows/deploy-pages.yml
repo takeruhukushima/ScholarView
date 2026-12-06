@@ -7,7 +7,10 @@
 # One-time repository setting (not configurable from code):
 #   Settings → Pages → Build and deployment → Source: "GitHub Actions"
 #
-# The docs/ subproject is not built or deployed by this workflow.
+# The docs/ subproject (Astro) is built into the same artifact under /docs/:
+#   https://takeruhukushima.github.io/<repo>/docs/
+# A repository has a single Pages site and every deployment replaces it, so
+# the app and the docs must be deployed together from this one workflow.
 name: Deploy to GitHub Pages
 
 on:
@@ -65,6 +68,17 @@ jobs:
           NEXT_PUBLIC_SITE_URL: ${{ steps.pages.outputs.base_url }}
           NEXT_PUBLIC_PUBLIC_URL: ${{ steps.pages.outputs.base_url }}
         run: pnpm build
+
+      # Astro docs with base <base_path>/docs, merged into the app export.
+      # Vercel/local docs builds are unaffected (no DOCS_* env there).
+      - name: Build docs
+        env:
+          DOCS_SITE: ${{ steps.pages.outputs.origin }}
+          DOCS_BASE_PATH: ${{ steps.pages.outputs.base_path }}/docs
+        run: |
+          pnpm --filter docs build
+          rm -rf out/docs
+          cp -R docs/dist out/docs
 
       - uses: actions/upload-pages-artifact@v5
         with:

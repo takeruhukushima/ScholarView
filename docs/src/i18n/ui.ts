@@ -84,14 +84,30 @@ export function useTranslations(lang: Lang) {
 	return (key: UIKey) => ui[lang][key] ?? ui[defaultLang][key];
 }
 
-/** Prefix a root-relative path with the locale segment (ja is the root locale). */
-export function localizePath(path: string, lang: Lang): string {
-	return lang === defaultLang ? path : `/${lang}${path}`;
+/**
+ * Site base path without a trailing slash: "" when served at the domain root
+ * (Vercel), "/Wadachi/docs" on the GitHub Pages build (DOCS_BASE_PATH).
+ */
+export const BASE_PATH = import.meta.env.BASE_URL.replace(/\/+$/, '');
+
+/** Prefix a site-relative path ("/foo/") with the base path. */
+export function withBase(path: string): string {
+	return `${BASE_PATH}${path}`;
 }
 
-/** Map the current URL path to the same page in another locale. */
+/**
+ * Site-relative path ("/blog/") → href with the locale segment (ja is the root
+ * locale) and the base path.
+ */
+export function localizePath(path: string, lang: Lang): string {
+	return withBase(lang === defaultLang ? path : `/${lang}${path}`);
+}
+
+/** Map the current URL pathname (base path included) to the same page in another locale. */
 export function switchLangPath(pathname: string, to: Lang): string {
-	const stripped = pathname.replace(/^\/en(?=\/|$)/, '') || '/';
+	const siteRelative =
+		BASE_PATH && pathname.startsWith(BASE_PATH) ? pathname.slice(BASE_PATH.length) || '/' : pathname;
+	const stripped = siteRelative.replace(/^\/en(?=\/|$)/, '') || '/';
 	return localizePath(stripped, to);
 }
 

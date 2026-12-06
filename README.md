@@ -101,7 +101,10 @@ lex build --importExt="" --indexFile --clear
 - `DEPLOY_TARGET=github-pages` のときだけ、`output: "export"`、`basePath`（`NEXT_PUBLIC_BASE_PATH` の値）、`trailingSlash: true` が有効になります。
 - ワークフロー: `.github/workflows/deploy-pages.yml`
   - `main` への push と、手動実行（`workflow_dispatch`）で動きます。
-  - テスト → lint → 静的ビルド → Pages へのデプロイ、の順に実行します（`docs/` は対象外）。
+  - テスト → lint → アプリの静的ビルド → docs のビルド → Pages へのデプロイ、の順に実行します。
+- docs（`docs/`、Astro）も同じ Pages サイトの `/docs/` 以下に公開します: https://takeruhukushima.github.io/Wadachi/docs/
+  - 1つのリポジトリが持てる Pages サイトは1つだけで、デプロイのたびにサイト全体が置き換わります。そのため、アプリと docs は1つの workflow でまとめてデプロイします（docs のビルド結果を `out/docs/` にコピーします）。
+  - docs の `site` と `base` は、環境変数 `DOCS_SITE` / `DOCS_BASE_PATH` があるときだけ設定します。Vercel 版の docs（https://scholar-view-docs.vercel.app/）は今までどおりルート直下で動きます。
 - 動的ルートの代わりに静的ページ `/article/?did=&rkey=` と `/article/edit/?did=&rkey=` を使います。共有済みの `/article/<did>/<rkey>` 形式の URL は、ビルド時に生成する `404.html` が静的ページへ転送します（`quote` などのクエリと `#` 以降はそのまま引き継ぎます）。
 - OAuth の `client_id` は `<公開URL>/client-metadata.json`、`redirect_uri` は `<公開URL>/` です（例: `https://takeruhukushima.github.io/Wadachi/`）。
 - Vercel と GitHub Pages はオリジンが違うので、ブラウザ内の下書き（IndexedDB）とログイン状態は共有されません。PDS に公開した記事はどちらからでも見られます。
