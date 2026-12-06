@@ -9,7 +9,10 @@
     "lint": "eslint",
     "generate-client-metadata": "node src/scripts/generate-client-metadata.mjs",
     "test": "vitest",
-    "test:run": "vitest run"
+    "test:run": "vitest run",
+    "mcp:build": "pnpm --filter @wadachi/mcp build",
+    "mcp:test": "pnpm --filter @wadachi/mcp test",
+    "mcp:dev": "pnpm --filter @wadachi/mcp dev"
   },
   "dependencies": {
     "@atproto/common-web": "^0.4.16",

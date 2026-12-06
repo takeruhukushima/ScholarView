@@ -33,6 +33,10 @@ ScholarViewは、**研究執筆に特化したMarkdownエディタ**と、**AT P
 4. 保存しながら執筆し、必要なら `.md` / `.tex` で出力する
 5. PublishでAT Protocolに公開し、Blueskyで議論する
 
+## ローカルMCPサーバー
+
+AIアシスタント（Claude Desktop / Claude Code / Cursor など）から、Markdown・TeX原稿を `sci.peer.article` として自分のPDSへ公開できる公式ローカルMCPサーバーを [`packages/mcp`](packages/mcp/README.md)（`@wadachi/mcp`）に用意しています。PC上でstdio経由で動くため、Web版のAIチャットからは使えません。
+
 ## セットアップ
 
 ### Nix (Flakes) + direnv を使用する場合 (推奨)
